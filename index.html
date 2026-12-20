@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#182b35">
+<title>Secret Life: Kasaba Günlükleri — İlk Sürüm</title>
+<style>
+:root{--ink:#182b35;--cream:#f5f0df;--gold:#f0c36a;--panel:#fffaf0}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#182b35;font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink)}
+#game{display:block;width:100vw;height:100vh;touch-action:none;background:#9fc5a0}
+#hud{position:fixed;inset:0;pointer-events:none}
+.panel{background:rgba(255,250,240,.94);border:2px solid rgba(24,43,53,.18);border-radius:14px;padding:10px 13px;box-shadow:0 5px 18px #10212b30}
+#brand{position:absolute;top:12px;left:12px;max-width:min(75vw,310px)}
+#brand b{display:block;font-size:14px;letter-spacing:.3px}#brand small{color:#52646a}
+#stats{position:absolute;top:12px;right:12px;text-align:right;font-size:12px}
+#hint{position:absolute;left:50%;top:15%;transform:translateX(-50%);max-width:85vw;text-align:center;font-size:13px;opacity:0;transition:opacity .2s}
+#dialog{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);width:min(560px,calc(100vw - 24px));display:none;pointer-events:auto}
+#dialog h3{margin:0 0 5px;font-size:17px}#dialog p{margin:0 0 12px;line-height:1.4;font-size:14px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}.actions button{border:0;border-radius:10px;padding:10px 13px;background:#244653;color:white;font-weight:700}
+#controls{position:absolute;bottom:22px;left:16px;display:grid;grid-template-columns:46px 46px 46px;grid-template-rows:46px 46px;gap:4px;pointer-events:auto}
+#controls button{border:1px solid #ffffff88;border-radius:12px;background:#183642bb;color:white;font-size:20px;touch-action:none}
+#controls .up{grid-column:2;grid-row:1}#controls .left{grid-column:1;grid-row:2}#controls .down{grid-column:2;grid-row:2}#controls .right{grid-column:3;grid-row:2}
+#interact{position:absolute;right:18px;bottom:32px;width:76px;height:76px;border-radius:50%;border:3px solid #fff9;background:#d08a42;color:#182b35;font-weight:900;pointer-events:auto;box-shadow:0 4px 15px #182b3555}
+#toast{position:absolute;left:50%;top:28%;transform:translateX(-50%);background:#182b35e8;color:white;border-radius:12px;padding:10px 14px;font-size:13px;opacity:0;transition:opacity .2s;text-align:center;max-width:85vw}
+#help{position:absolute;right:12px;bottom:12px;font-size:11px;color:#fff;text-shadow:0 1px 3px #000;max-width:40%;text-align:right}
+@media(min-width:800px){#controls{left:28px;bottom:28px}#interact{right:30px;bottom:34px}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+  <div id="brand" class="panel"><b>SECRET LIFE: KASABA GÜNLÜKLERİ</b><small>İlk prototip · Çevrimdışı keşif</small></div>
+  <div id="stats" class="panel"><b id="clock">08:00</b><br><span id="money">₺250</span> · <span id="day">1. Gün</span></div>
+  <div id="hint" class="panel">Bir karaktere yaklaş ve ETKİLE'ye bas.</div>
+  <div id="toast"></div>
+  <div id="controls">
+    <button class="up" data-dir="up">▲</button><button class="left" data-dir="left">◀</button>
+    <button class="down" data-dir="down">▼</button><button class="right" data-dir="right">▶</button>
+  </div>
+  <button id="interact">ETKİLE</button>
+  <div id="help">Yürü: WASD / ok tuşları<br>Konuş: E veya ETKİLE</div>
+  <div id="dialog" class="panel">
+    <h3 id="speaker"></h3><p id="line"></p>
+    <div class="actions" id="choices"></div>
+  </div>
+</div>
+<script>
+(()=>{
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+let W=0,H=0,dpr=1;
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*dpr;canvas.height=H*dpr;canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(dpr,0,0,dpr,0,0)}
+addEventListener('resize',resize);resize();
+const world={w:1500,h:1100};
+const player={x:740,y:670,speed:190,dir:0};
+let keys={},money=250,minutes=8*60,day=1,dialogOpen=false,near=null,toastTimer=0;
+const npc=[
+ {id:'ada',name:'Ada',x:590,y:500,color:'#bd6c79',hair:'#49332d',job:'Kafe sahibi',mood:0,lines:['Günaydın! Kasabaya yeni mi taşındın?','Kafemiz küçük ama kahvesi meşhurdur.']},
+ {id:'defne',name:'Defne',x:930,y:460,color:'#6c8cba',hair:'#3c2b24',job:'Kitapçı',mood:0,lines:['Merhaba. Bugün sahilde güzel bir hava var.','Boş zamanlarında kitap okumayı sever misin?']},
+ {id:'elif',name:'Elif',x:1050,y:760,color:'#8caa75',hair:'#2d2928',job:'Çiçekçi',mood:0,lines:['Çiçeklerin kasabaya renk kattığını düşünüyorum.','Dükkânıma uğrarsan sana birkaç öneri gösterebilirim.']},
+ {id:'mina',name:'Mina',x:390,y:800,color:'#a58ac2',hair:'#5b382d',job:'Müzisyen',mood:0,lines:['Yeni bir şarkı üzerinde çalışıyorum.','Kasaba meydanında bazen küçük konserler veriyorum.']}
+];
+const buildings=[
+ {x:480,y:340,w:180,h:130,name:'ADA KAFE',color:'#d9a66e',door:{x:570,y:472}},
+ {x:840,y:310,w:170,h:130,name:'KİTAPÇI',color:'#8da9b5',door:{x:920,y:442}},
+ {x:970,y:650,w:190,h:135,name:'ÇİÇEKÇİ',color:'#d8b4a5',door:{x:1060,y:787}},
+ {x:270,y:650,w:170,h:135,name:'MÜZİK EVİ',color:'#a69ac6',door:{x:355,y:787}},
+ {x:630,y:850,w:220,h:150,name:'EVİN',color:'#e5d4ae',door:{x:740,y:1002}}
+];
+function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
+function worldToScreen(x,y){return{x:x-player.x+W/2,y:y-player.y+H/2}}
+function rounded(x,y,w,h,r,fill){ctx.fillStyle=fill;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
+function draw(){
+ ctx.clearRect(0,0,W,H);
+ // camera bounds and grassy ground
+ ctx.fillStyle='#9fc5a0';ctx.fillRect(0,0,W,H);
+ const ox=W/2-player.x,oy=H/2-player.y;
+ // distant park patches
+ for(let i=0;i<9;i++){let x=(i*197+80)%world.w,y=(i*131+80)%world.h,p=worldToScreen(x,y);ctx.fillStyle=i%2?'#91b88f':'#a8c9a0';ctx.beginPath();ctx.ellipse(p.x,p.y,75,42,0,0,Math.PI*2);ctx.fill()}
+ // roads
+ ctx.fillStyle='#d7d1bd';ctx.fillRect(0,560+oy,world.w,110);ctx.fillRect(700+ox,0,105,world.h);
+ ctx.strokeStyle='#f6efda';ctx.lineWidth=3;ctx.setLineDash([18,18]);ctx.beginPath();ctx.moveTo(0,615+oy,);ctx.lineTo(W,615+oy);ctx.moveTo(752+ox,0);ctx.lineTo(752+ox,H);ctx.stroke();ctx.setLineDash([]);
+ // plaza
+ let p=worldToScreen(750,615);ctx.fillStyle='#c7bda7';ctx.beginPath();ctx.ellipse(p.x,p.y,125,80,0,0,Math.PI*2);ctx.fill();
+ // trees
+ for(let i=0;i<18;i++){let x=(i*173+120)%world.w,y=(i*227+90)%world.h;if(Math.abs(y-615)<90||Math.abs(x-752)<85)continue;let q=worldToScreen(x,y);ctx.fillStyle='#73563c';ctx.fillRect(q.x-4,q.y+4,8,17);ctx.fillStyle='#477d59';ctx.beginPath();ctx.arc(q.x,q.y,18,0,Math.PI*2);ctx.fill();ctx.fillStyle='#6c9868';ctx.beginPath();ctx.arc(q.x-6,q.y-5,10,0,Math.PI*2);ctx.fill()}
+ // buildings
+ for(const b of buildings){let q=worldToScreen(b.x,b.y);ctx.fillStyle='#00000020';ctx.fillRect(q.x+7,q.y+9,b.w,b.h);ctx.fillStyle=b.color;ctx.fillRect(q.x,q.y,b.w,b.h);ctx.fillStyle='#725c4b';ctx.fillRect(q.x-5,q.y-13,b.w+10,18);ctx.fillStyle='#f6e9cf';ctx.fillRect(q.x+12,q.y+25,35,32);ctx.fillRect(q.x+b.w-47,q.y+25,35,32);ctx.fillStyle='#6b4c3d';ctx.fillRect(q.x+b.w/2-15,q.y+b.h-42,30,42);ctx.fillStyle='#253b42';ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.fillText(b.name,q.x+b.w/2,q.y+13)}
+ // NPCs
+ for(const n of npc)drawPerson(n.x,n.y,n.color,n.hair,n.name,false);
+ drawPerson(player.x,player.y,'#345c79','#2d2522','Sen',true);
+ // foreground vignette
+ const g=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*.25,W/2,H/2,Math.max(W,H)*.75);g.addColorStop(0,'#0000');g.addColorStop(1,'#142d241c');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+}
+function drawPerson(x,y,shirt,hair,name,isPlayer){
+ const p=worldToScreen(x,y);ctx.save();ctx.translate(p.x,p.y);
+ ctx.fillStyle='#263b35';ctx.beginPath();ctx.ellipse(0,13,13,6,0,0,Math.PI*2);ctx.fill();
+ // body
+ ctx.fillStyle=shirt;ctx.beginPath();ctx.roundRect(-10,-13,20,25,6);ctx.fill();
+ ctx.fillStyle='#e4b995';ctx.beginPath();ctx.arc(0,-23,9,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle=hair;ctx.beginPath();ctx.arc(0,-27,9,Math.PI,Math.PI*2);ctx.fill();ctx.fillRect(-9,-27,4,9);
+ ctx.fillStyle='#182b35';ctx.font='11px system-ui';ctx.textAlign='center';ctx.fillText(name,0,31);
+ if(isPlayer){ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,-8,17,0,Math.PI*2);ctx.stroke()}
+ ctx.restore();
+}
+function nearest(){let best=null,dist=1e9;for(const n of npc){let d=Math.hypot(n.x-player.x,n.y-player.y);if(d<dist){dist=d;best=n}}for(const b of buildings){let d=Math.hypot(b.door.x-player.x,b.door.y-player.y);if(d<dist){dist=d;best={...b,kind:'building'}}}return dist<90?best:null}
+function showToast(s){const t=document.getElementById('toast');t.textContent=s;t.style.opacity=1;clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.style.opacity=0,2200)}
+function openDialog(who){
+ if(!who)return;
+ dialogOpen=true;document.getElementById('dialog').style.display='block';
+ const isNpc=!!who.lines;document.getElementById('speaker').textContent=isNpc?who.name+' · '+who.job:who.name;
+ document.getElementById('line').textContent=isNpc?who.lines[who.mood%who.lines.length]:'Burası senin evin. Burada dinlenebilir ve yeni güne başlayabilirsin.';
+ const choices=document.getElementById('choices');choices.innerHTML='';
+ if(isNpc){
+  addChoice('Sohbet et',()=>{who.mood++;money+=5;document.getElementById('line').textContent='Güzel bir sohbet oldu. Birbirinizi biraz daha tanıdınız. +₺5';document.getElementById('money').textContent='₺'+money;});
+  addChoice('Görüşürüz',closeDialog);
+ }else{
+  addChoice('Dinlen (+1 gün)',()=>{day++;minutes=8*60;document.getElementById('day').textContent=day+'. Gün';document.getElementById('clock').textContent='08:00';closeDialog();showToast('Yeni bir güne başladın!')});
+  addChoice('Çık',closeDialog);
+ }
+}
+function addChoice(label,fn){let b=document.createElement('button');b.textContent=label;b.onclick=fn;document.getElementById('choices').appendChild(b)}
+function closeDialog(){dialogOpen=false;document.getElementById('dialog').style.display='none'}
+function interact(){if(dialogOpen){closeDialog();return}let target=nearest();if(target)openDialog(target);else showToast('Etkileşmek için bir karaktere veya kapıya yaklaş.')}
+function move(dt){
+ if(dialogOpen)return;
+ let dx=0,dy=0;if(keys.ArrowUp||keys.w)dy--;if(keys.ArrowDown||keys.s)dy++;if(keys.ArrowLeft||keys.a)dx--;if(keys.ArrowRight||keys.d)dx++;
+ if(dx||dy){let l=Math.hypot(dx,dy);player.x=clamp(player.x+dx/l*player.speed*dt,40,world.w-40);player.y=clamp(player.y+dy/l*player.speed*dt,40,world.h-40);minutes+=dt*2.5;let hh=Math.floor(minutes/60)%24,mm=Math.floor(minutes%60/5)*5;document.getElementById('clock').textContent=String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0')}
+}
+let last=performance.now();function loop(now){let dt=Math.min((now-last)/1000,.05);last=now;move(dt);draw();near=nearest();document.getElementById('hint').style.opacity=near&&!dialogOpen?1:0;requestAnimationFrame(loop)}requestAnimationFrame(loop);
+addEventListener('keydown',e=>{keys[e.key]=true;if(e.key.toLowerCase()==='e'||e.key==='Enter')interact()});
+addEventListener('keyup',e=>keys[e.key]=false);
+document.getElementById('interact').addEventListener('pointerdown',e=>{e.preventDefault();interact()});
+document.querySelectorAll('#controls button').forEach(b=>{let d=b.dataset.dir;const map={up:'ArrowUp',down:'ArrowDown',left:'ArrowLeft',right:'ArrowRight'};b.addEventListener('pointerdown',e=>{e.preventDefault();keys[map[d]]=true;b.setPointerCapture(e.pointerId)});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,()=>keys[map[d]]=false))});
+})();
+</script>
+</body>
+</html>
