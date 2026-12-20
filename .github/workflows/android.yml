@@ -5,8 +5,11 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - '*.zip'
+      - '**.zip'
       - '.github/workflows/android.yml'
+      - '**.gradle'
+      - '**.java'
+      - '**.xml'
 
 jobs:
   build:
@@ -16,36 +19,38 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Find and extract Android project
-        run: |
-          ZIP_FILE=$(find . -maxdepth 1 -type f -name '*.zip' -print -quit)
-          test -n "$ZIP_FILE"
-          mkdir extracted
-          unzip -q "$ZIP_FILE" -d extracted
-
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: 12266719
+
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android SDK
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
-
       - name: Build APK
-        working-directory: extracted/SecretLifeAndroid
-        run: gradle assembleDebug
+        run: |
+          if [ -f gradlew ]; then
+            chmod +x gradlew
+            ./gradlew assembleDebug
+          else
+            gradle assembleDebug
+          fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: SecretLife-APK
-          path: extracted/SecretLifeAndroid/app/build/outputs/apk/debug/app-debug.apk
+          name: Android-APK
+          path: '**/build/outputs/apk/debug/*.apk'
+          if-no-files-found: error
