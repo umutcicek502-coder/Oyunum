@@ -1,0 +1,298 @@
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Secret Life - Kasaba Günlükleri</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: linear-gradient(160deg, #101827, #263957);
+  color: white;
+  min-height: 100vh;
+  padding: 20px;
+}
+
+.container {
+  max-width: 500px;
+  margin: auto;
+}
+
+h1 {
+  text-align: center;
+  color: #ffd166;
+  margin-top: 25px;
+}
+
+.subtitle {
+  text-align: center;
+  color: #b8c7df;
+}
+
+.panel {
+  background: #26364f;
+  border: 1px solid #465a78;
+  border-radius: 18px;
+  padding: 20px;
+  margin-top: 20px;
+}
+
+.stats {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: center;
+}
+
+.stat {
+  flex: 1;
+  background: #344966;
+  border-radius: 12px;
+  padding: 12px 5px;
+}
+
+.stat span {
+  display: block;
+  color: #ffd166;
+  font-size: 22px;
+  margin-top: 6px;
+}
+
+#story {
+  line-height: 1.7;
+  font-size: 17px;
+  min-height: 130px;
+}
+
+button {
+  width: 100%;
+  padding: 15px;
+  margin-top: 12px;
+  border: none;
+  border-radius: 12px;
+  background: #e5a93d;
+  color: #182235;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+button:active {
+  transform: scale(.98);
+}
+
+button.secondary {
+  background: #405675;
+  color: white;
+}
+
+#day {
+  color: #ffd166;
+  font-weight: bold;
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<h1>🌙 SECRET LIFE</h1>
+<p class="subtitle">Kasaba Günlükleri</p>
+
+<div class="panel">
+  <div class="stats">
+    <div class="stat">
+      💰 Para
+      <span id="money">100</span>
+    </div>
+    <div class="stat">
+      ❤️ Dostluk
+      <span id="friend">0</span>
+    </div>
+    <div class="stat">
+      ⭐ Seviye
+      <span id="level">1</span>
+    </div>
+  </div>
+</div>
+
+<div class="panel">
+  <p id="day">1. Gün</p>
+  <h2 id="title">Yeni Bir Başlangıç</h2>
+  <p id="story">
+    Kasabaya yeni taşındın. Önünde yepyeni bir hayat var.
+    Bugün ne yapmak istersin?
+  </p>
+
+  <div id="choices">
+    <button onclick="choose(0)">🏙️ Kasabayı keşfet</button>
+    <button onclick="choose(1)">☕ Kafeye git</button>
+    <button onclick="choose(2)">🏠 Evde dinlen</button>
+  </div>
+</div>
+
+<div class="panel">
+  <h3>📖 Günlük</h3>
+  <p id="log">Maceran burada kaydedilecek.</p>
+  <button class="secondary" onclick="saveGame()">💾 Oyunu Kaydet</button>
+  <button class="secondary" onclick="resetGame()">🔄 Yeni Oyun</button>
+</div>
+
+</div>
+
+<script>
+let day = 1;
+let money = 100;
+let friend = 0;
+let level = 1;
+
+const scenes = [
+  {
+    title: "Kasabayı Keşfet",
+    story: "Kasabanın meydanına geldin. Yeni insanlarla tanışma fırsatın var.",
+    choices: [
+      ["Birisiyle tanış", 0, 2],
+      ["Küçük bir dükkânı ziyaret et", -10, 0],
+      ["Eve dön", 0, 0]
+    ]
+  },
+  {
+    title: "Küçük Kafe",
+    story: "Kasabanın sevimli kafesine girdin. Bir arkadaşın sana el sallıyor.",
+    choices: [
+      ["Arkadaşınla sohbet et", -5, 5],
+      ["Bir kahve al", -10, 1],
+      ["Kasabayı gezmeye devam et", 0, 0]
+    ]
+  },
+  {
+    title: "Evde Bir Gün",
+    story: "Bugün evinde vakit geçiriyorsun. Yarın yeni maceralar seni bekliyor.",
+    choices: [
+      ["Kitap oku", 0, 1],
+      ["Bahçeyle ilgilen", 0, 2],
+      ["Uyuyup yeni güne başla", 0, 0]
+    ]
+  }
+];
+
+function update() {
+  document.getElementById("money").textContent = money;
+  document.getElementById("friend").textContent = friend;
+  document.getElementById("level").textContent = level;
+  document.getElementById("day").textContent = day + ". Gün";
+
+  if (friend >= level * 10) {
+    level++;
+  }
+}
+
+function showScene(index) {
+  const scene = scenes[index];
+
+  document.getElementById("title").textContent = scene.title;
+  document.getElementById("story").textContent = scene.story;
+
+  const area = document.getElementById("choices");
+  area.innerHTML = "";
+
+  scene.choices.forEach((choice) => {
+    const btn = document.createElement("button");
+    btn.textContent = choice[0];
+
+    btn.onclick = () => {
+      money = Math.max(0, money + choice[1]);
+      friend += choice[2];
+
+      day++;
+      update();
+
+      document.getElementById("log").textContent =
+        "Bugün " + scene.title + " bölümünü tamamladın.";
+
+      document.getElementById("title").textContent =
+        "Yeni Bir Gün!";
+
+      document.getElementById("story").textContent =
+        "Kasabada yeni bir gün başladı. Nereye gitmek istersin?";
+
+      showHome();
+    };
+
+    area.appendChild(btn);
+  });
+}
+
+function showHome() {
+  const area = document.getElementById("choices");
+  area.innerHTML = "";
+
+  ["🏙️ Kasabayı keşfet", "☕ Kafeye git", "🏠 Evde dinlen"]
+    .forEach((name, index) => {
+      const btn = document.createElement("button");
+      btn.textContent = name;
+      btn.onclick = () => showScene(index);
+      area.appendChild(btn);
+    });
+}
+
+function choose(index) {
+  showScene(index);
+}
+
+function saveGame() {
+  const data = {day, money, friend, level};
+  localStorage.setItem("secretLifeSave", JSON.stringify(data));
+  document.getElementById("log").textContent =
+    "Oyunun başarıyla kaydedildi! 💾";
+}
+
+function resetGame() {
+  if (!confirm("Yeni oyuna başlamak istiyor musun?")) return;
+
+  day = 1;
+  money = 100;
+  friend = 0;
+  level = 1;
+
+  localStorage.removeItem("secretLifeSave");
+  update();
+
+  document.getElementById("title").textContent =
+    "Yeni Bir Başlangıç";
+
+  document.getElementById("story").textContent =
+    "Kasabaya yeni taşındın. Önünde yepyeni bir hayat var.";
+
+  document.getElementById("log").textContent =
+    "Yeni maceran başladı!";
+
+  showHome();
+}
+
+function loadGame() {
+  const saved = localStorage.getItem("secretLifeSave");
+
+  if (saved) {
+    const data = JSON.parse(saved);
+    day = data.day;
+    money = data.money;
+    friend = data.friend;
+    level = data.level;
+  }
+
+  update();
+}
+
+loadGame();
+</script>
+
+</body>
+</html>
